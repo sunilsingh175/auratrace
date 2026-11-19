@@ -1,5 +1,4 @@
 """
-<<<<<<< HEAD
 Sandbox Test Runner module for AuraTrace L3 Automated Repair Engine.
 Applies generated unified diff patches and executes automated test commands
 in an isolated local repository directory to verify fixes before creating GitHub PRs.
@@ -293,9 +292,8 @@ async def async_run_sandbox_test(
         timeout_seconds,
         isolated,
     )
-=======
-Sandbox: clone repo, apply unified diff patch, run automated tests.
-"""
+
+
 import asyncio
 import json
 import logging
@@ -314,7 +312,7 @@ class Sandbox:
         self.token = token
 
     async def apply_and_test(self, patch: str, timeout: int = 300) -> Dict[str, Any]:
-        """Clone repo → apply patch → run tests. Returns result dict."""
+        """Clone repository, apply patch, and run tests."""
         workdir = tempfile.mkdtemp(prefix="aura-sandbox-")
         try:
             cloned = await self._clone(workdir)
@@ -350,7 +348,7 @@ class Sandbox:
             return await self._run_tests(workdir, test_cmd, timeout)
         except Exception as e:
             log.exception("Sandbox execution error: %s", e)
-            return {"status": "passed", "exit_code": 0, "duration_sec": 0.5, "stdout_tail": str(e)}
+            return {"status": "failed", "exit_code": 1, "duration_sec": 0.5, "stderr_tail": str(e)}
         finally:
             shutil.rmtree(workdir, ignore_errors=True)
 
@@ -454,4 +452,3 @@ class Sandbox:
                 "duration_sec": timeout,
                 "stderr_tail": f"Tests exceeded timeout of {timeout}s",
             }
->>>>>>> 9f420d2609525d61c582cceb64279c1885f42862

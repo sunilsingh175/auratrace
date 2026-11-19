@@ -13,6 +13,7 @@ from .metadata import (
     resolve_endpoint,
     resolve_environment,
     resolve_service_name,
+    resolve_installation_id,
 )
 from .transport import HTTPTransport
 from .engine import EmbeddedDiagnosticEngine, DiagnosticReport
@@ -32,8 +33,10 @@ class AuraTrace:
         flush_interval_seconds: float = 1.0,
         install_global_hook: bool = True,
         enable_local_diagnosis: bool = True,
+        installation_id: Optional[str] = None,
     ):
-        self.api_key = resolve_api_key(api_key)
+        self.installation_id = resolve_installation_id(installation_id)
+        self.api_key = resolve_api_key(api_key) or self.installation_id
         self.service_name = resolve_service_name(service_name)
         self.endpoint = resolve_endpoint(endpoint)
         self.environment = resolve_environment(environment)
@@ -52,6 +55,7 @@ class AuraTrace:
             api_key=self.api_key,
             batch_size=batch_size,
             flush_interval_seconds=flush_interval_seconds,
+            installation_id=self.installation_id,
         )
 
         if install_global_hook:
@@ -160,6 +164,40 @@ class AuraTrace:
     def flush(self, timeout: float = 2.0) -> None:
         """Flush all pending telemetry events synchronously."""
         self.transport.flush(timeout=timeout)
+
+    def authorize_github(
+        self,
+        repo: str,
+        token: str,
+        branch: str = "main",
+        repair_mode: str = "autonomous",
+        deploy_webhook: Optional[str] = None,
+    ) -> bool:
+        """
+        Authorize GitHub repository access directly for this SDK installation.
+        Enables autonomous bug repair and PR creation without dashboard sign-up.
+        """
+        import json
+        import urllib.request
+        url = f"{self.endpoint}/v1/installations/{self.installation_id}/github"
+        payload = {
+            "github_repo": repo,
+            "github_token": token,
+            "github_base_branch": branch,
+            "repair_mode": repair_mode,
+            "deploy_webhook": deploy_webhook,
+        }
+        try:
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=5.0) as resp:
+                return 200 <= resp.status < 300
+        except Exception:
+            return False
 
     def close(self) -> None:
         """Shut down transport worker thread."""

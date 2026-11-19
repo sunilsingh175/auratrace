@@ -27,59 +27,28 @@ SCALER_PATH = MODEL_DIR / "scaler.pkl"
 
 class AnomalyDetector:
     def __init__(self):
-<<<<<<< HEAD
-        self.candidate_paths = [
-            os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "models", "production", "isolation_forest.joblib")),
-            os.path.join(os.path.dirname(__file__), "isolation_forest.joblib"),
-            os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "models", "isolation_forest.pkl")),
-        ]
-
-        self.model = None
-        self._load_model()
-
-    def _load_model(self):
-        """Load the trained Isolation Forest model from candidate paths."""
-        if not joblib:
-            print("Joblib is not installed. Anomaly detection is running in failsafe mode.")
-            return
-
-        for path in self.candidate_paths:
-            if os.path.exists(path):
-                try:
-                    self.model = joblib.load(path)
-                    if hasattr(self.model, "n_jobs"):
-                        self.model.n_jobs = 1
-
-                    print(f"Loaded Isolation Forest model from {path}")
-                    return
-                except Exception as exc:
-                    print(f"Failed to load joblib model from {path}: {exc}")
-
-        print("No trained Isolation Forest model found. Anomaly detection is running in failsafe mode.")
-=======
         self.model: Optional[IsolationForest] = None
         self.scaler: Optional[StandardScaler] = None
         self._load_or_train()
 
-    # ── Loading ───────────────────────────────────────────
+    # â”€â”€ Loading â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     def _load_or_train(self):
         MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
         if MODEL_PATH.exists() and SCALER_PATH.exists():
             try:
-                print("✅ Loading trained model from disk")
+                print("âœ… Loading trained model from disk")
                 self.model = joblib.load(MODEL_PATH)
                 self.scaler = joblib.load(SCALER_PATH)
                 return
             except Exception as exc:
-                print(f"⚠️ Model load failed ({exc}) — retraining baseline")
+                print(f"âš ï¸ Model load failed ({exc}) â€” retraining baseline")
 
-        print("⚠️  No model found — training baseline on synthetic data")
+        print("âš ï¸  No model found â€” training baseline on synthetic data")
         self._train_baseline()
->>>>>>> 9f420d2609525d61c582cceb64279c1885f42862
 
-    # ── Baseline training ─────────────────────────────────
+    # â”€â”€ Baseline training â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     def _train_baseline(self, n_samples: int = 5000):
         """
@@ -113,11 +82,11 @@ class AnomalyDetector:
         try:
             joblib.dump(self.model, MODEL_PATH)
             joblib.dump(self.scaler, SCALER_PATH)
-            print(f"✅ Baseline model trained ({n_samples} samples) and persisted to {MODEL_DIR}")
+            print(f"âœ… Baseline model trained ({n_samples} samples) and persisted to {MODEL_DIR}")
         except Exception as exc:
-            print(f"⚠️ Warning saving model to disk: {exc}")
+            print(f"âš ï¸ Warning saving model to disk: {exc}")
 
-    # ── Inference ─────────────────────────────────────────
+    # â”€â”€ Inference â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     def score(self, features: dict) -> Tuple[float, bool]:
         """
@@ -141,14 +110,11 @@ class AnomalyDetector:
         anomaly_score = float(1.0 / (1.0 + np.exp(raw * 5.0)))
         anomaly_score = min(max(anomaly_score, 0.0), 1.0)
 
-        # If error_rate or crash_count is high, guarantee high score
-        if features.get("crash_count", 0) > 0 or features.get("error_rate", 0) > 0.5:
-            anomaly_score = max(anomaly_score, 0.85)
 
         return float(round(anomaly_score, 3)), (pred == -1 or anomaly_score >= 0.50)
 
 
-# ── Severity helpers ─────────────────────────────────────
+# â”€â”€ Severity helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 def severity_from_score(score: float) -> str:
     """Map a numeric anomaly score to a severity label."""

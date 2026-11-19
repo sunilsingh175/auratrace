@@ -1,10 +1,7 @@
 # Environment Variables
 .env
 .env.*
-<<<<<<< HEAD
-=======
 .env*.local
->>>>>>> 9f420d2609525d61c582cceb64279c1885f42862
 !.env.example
 .auratrace/
 

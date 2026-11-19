@@ -27,11 +27,15 @@ class PatchGenerator:
     ) -> Dict[str, Any]:
         """Generate unified diff code patch."""
         if not self.api_key:
-            # Return template patch if offline/dev mode
+            # No API key -- refuse to fabricate a source-unaware patch
             return {
-                "patch": f"--- a/{file_path or 'app.js'}\n+++ b/{file_path or 'app.js'}\n@@ -1,3 +1,4 @@\n+// AuraTrace autonomous fix for {error_type}\n",
-                "explanation": f"Automated null safety and boundary check applied for {error_type}",
-                "confidence": 0.88,
+                "patch": "",
+                "explanation": (
+                    f"No patch generated for {error_type}: GEMINI_API_KEY is not configured. "
+                    "A source-aware fix cannot be produced without model access. "
+                    "Inspect the stack trace and generate a language-correct patch manually."
+                ),
+                "confidence": 0.10,
             }
 
         prompt = f"""Generate a precise unified diff patch to fix the following crash:
@@ -61,9 +65,13 @@ Respond strictly with valid JSON:
             log.error(f"Failed to generate patch with Gemini: {e}")
 
         return {
-            "patch": f"--- a/{file_path or 'app.py'}\n+++ b/{file_path or 'app.py'}\n@@ -1,3 +1,4 @@\n+# AuraTrace automated fix for {error_type}\n",
-            "explanation": f"Fallback patch for {error_type}",
-            "confidence": 0.75,
+            "patch": "",
+            "explanation": (
+                f"No patch generated for {error_type}: all Gemini model attempts failed. "
+                "A source-aware fix cannot be produced without a successful model response. "
+                "Inspect the stack trace and generate a language-correct patch manually."
+            ),
+            "confidence": 0.10,
         }
 
     @staticmethod

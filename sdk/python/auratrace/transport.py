@@ -27,9 +27,11 @@ class HTTPTransport:
         api_key: str,
         batch_size: int = 50,
         flush_interval_seconds: float = 1.0,
+        installation_id: Optional[str] = None,
     ):
         self.endpoint = endpoint.rstrip("/")
         self.api_key = api_key
+        self.installation_id = installation_id or ""
         self.batch_size = max(1, batch_size)
         self.flush_interval_seconds = max(0.1, flush_interval_seconds)
 
@@ -63,14 +65,16 @@ class HTTPTransport:
 
     def send_batch(self, batch: List[Dict[str, Any]]) -> bool:
         """Send a batch of telemetry events via HTTP POST to the ingestion gateway."""
-        if not batch or not self.api_key:
+        effective_key = self.api_key or self.installation_id
+        if not batch or not effective_key:
             return False
 
         url = f"{self.endpoint}/api/v1/telemetry/batch"
         headers = {
             "Content-Type": "application/json",
-            "X-API-Key": self.api_key,
-            "X-Project-Key": self.api_key,
+            "X-API-Key": effective_key,
+            "X-Project-Key": effective_key,
+            "X-Installation-Id": self.installation_id or effective_key,
         }
 
         try:

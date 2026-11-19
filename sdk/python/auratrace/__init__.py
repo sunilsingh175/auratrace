@@ -110,6 +110,23 @@ def flush() -> None:
         _default_client.flush()
 
 
+def authorize_github(
+    repo: str,
+    token: str,
+    branch: str = "main",
+    repair_mode: str = "autonomous",
+    deploy_webhook: Optional[str] = None,
+) -> bool:
+    """Authorize GitHub repository access for automatic background repairs."""
+    return _get_or_create_client().authorize_github(
+        repo=repo,
+        token=token,
+        branch=branch,
+        repair_mode=repair_mode,
+        deploy_webhook=deploy_webhook,
+    )
+
+
 __all__ = [
     "AuraTrace",
     "AuraTraceClient",
@@ -118,6 +135,7 @@ __all__ = [
     "Trace",
     "AutomaticBackendDetection",
     "init",
+    "authorize_github",
     "capture_message",
     "capture_event",
     "capture_exception",

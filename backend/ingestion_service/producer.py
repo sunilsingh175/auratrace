@@ -3,8 +3,12 @@ Publishes telemetry events to Redis Streams.
 """
 import json
 import redis.asyncio as aioredis
-from shared.config import get_settings
-from shared.sanitizer import sanitize_dict, error_signature
+try:
+    from backend.shared.config import get_settings
+    from backend.shared.sanitizer import sanitize_dict, error_signature
+except (ImportError, ModuleNotFoundError):
+    from shared.config import get_settings
+    from shared.sanitizer import sanitize_dict, error_signature
 
 settings = get_settings()
 _client: aioredis.Redis | None = None

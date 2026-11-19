@@ -52,6 +52,14 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] repair-worker: %(message)s",
 )
 log = logging.getLogger("repair-worker")
+try:
+    from backend.ingestion_service.adoption_routes import increment_repair_counter
+except ImportError:
+    try:
+        from ingestion_service.adoption_routes import increment_repair_counter
+    except ImportError:
+        increment_repair_counter = lambda n=1: None
+
 settings = get_settings()
 
 
@@ -158,10 +166,24 @@ async def handle_incident(r: aioredis.Redis, data: dict):
     files = extract_files(patch)
     log.info("📄 Valid patch extracted touching %d file(s): %s", len(files), files)
 
-    # Check if auto-repair is enabled for this project
-    if not project.get("auto_repair_enabled") or not project.get("github_repo"):
-        log.info("Auto-repair disabled or GitHub repo unlinked for project '%s' — incident marked as fix_ready.", project.get("name", "default"))
+    try:
+        increment_repair_counter(1)
+    except Exception:
+        pass
+
+    # Check configured repair mode
+    repair_mode = (project.get("repair_mode") or ("autonomous" if project.get("auto_merge_enabled") else ("pull_request" if project.get("auto_repair_enabled") else "notification_only"))).lower()
+
+    if repair_mode == "notification_only" or not project.get("auto_repair_enabled") or not project.get("github_repo"):
+        log.info("Repair mode '%s' active for project '%s' — notifying developer without repository changes.", repair_mode, project.get("name", "default"))
         await update_incident(pool, incident_id, status="fix_ready")
+        notifier = Notifier(project)
+        await notifier.send("notification_only", incident_id, {
+            "mode": "notification_only",
+            "fix_explanation": incident.get("fix_explanation", "Automatic diagnosis generated and validated fix."),
+            "confidence": float(incident.get("fix_confidence") or 0.85),
+            "files_modified": files,
+        })
         return
 
     # 3. Decrypt GitHub Token

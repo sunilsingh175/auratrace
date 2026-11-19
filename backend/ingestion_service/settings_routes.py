@@ -2,7 +2,13 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
 import json
-from shared.database import get_db_pool
+try:
+    from backend.shared.database import get_db_pool
+except (ImportError, ModuleNotFoundError):
+    try:
+        from shared.database import get_db_pool
+    except (ImportError, ModuleNotFoundError):
+        get_db_pool = None
 
 router = APIRouter(prefix="/v1/projects", tags=["Project Auto-Repair Settings"])
 

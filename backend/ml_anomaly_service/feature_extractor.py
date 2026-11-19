@@ -7,9 +7,10 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Any, List
 import numpy as np
-from shared.database import get_db_pool
-
-
+try:
+    from backend.shared.database import get_db_pool
+except (ImportError, ModuleNotFoundError):
+    from shared.database import get_db_pool
 # Feature vector (order matters — model is trained on this exact column sequence)
 FEATURE_COLUMNS = [
     "event_count",
@@ -78,18 +79,18 @@ async def extract_window_features(
         pass
 
     if not events:
-        # Return standard 1-event baseline feature defaults if freshly spawned
+        # An empty window is not evidence of a crash.
         return {
-            "event_count": 1.0,
-            "error_count": 1.0,
-            "crash_count": 1.0,
-            "unique_services": 1.0,
-            "avg_latency": 150.0,
-            "max_latency": 350.0,
-            "p95_latency": 300.0,
-            "std_latency": 25.0,
-            "events_per_second": 1.0 / max(1, window_seconds),
-            "error_rate": 1.0,
+            "event_count": 0.0,
+            "error_count": 0.0,
+            "crash_count": 0.0,
+            "unique_services": 0.0,
+            "avg_latency": 0.0,
+            "max_latency": 0.0,
+            "p95_latency": 0.0,
+            "std_latency": 0.0,
+            "events_per_second": 0.0,
+            "error_rate": 0.0,
         }
 
     latencies = np.array([e["latency"] for e in events if e.get("latency") is not None])

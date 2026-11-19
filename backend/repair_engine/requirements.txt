@@ -1,24 +1,14 @@
-<<<<<<< HEAD
+﻿fastapi>=0.104.1
+pydantic[email]>=2.5.2
+pydantic-settings>=2.1.0
+email-validator>=2.0.0
+sqlalchemy[asyncio]>=2.0.23
+asyncpg>=0.29.0
+redis>=5.0.1
 httpx>=0.25.2
 cryptography>=41.0.7
-pydantic>=2.5.2
-sqlalchemy>=2.0.23
-asyncpg>=0.29.0
-redis>=5.0.1
-=======
-fastapi>=0.104.1
-pydantic>=2.5.0
-pydantic[email]>=2.5.0
-email-validator>=2.0.0
-pydantic-settings>=2.1.0
-redis>=5.0.1
-asyncpg>=0.29.0
 passlib[bcrypt]>=1.7.4
 bcrypt>=4.0.1
-cryptography>=41.0.7
 python-dotenv>=1.0.0
-sqlalchemy[asyncio]>=2.0.23
 greenlet>=3.0.1
 pgvector>=0.2.4
-httpx>=0.25.2
->>>>>>> 9f420d2609525d61c582cceb64279c1885f42862
