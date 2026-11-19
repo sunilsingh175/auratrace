@@ -7,13 +7,19 @@ import logging
 import secrets
 from typing import Tuple
 
-from passlib.context import CryptContext
+try:
+    from passlib.context import CryptContext
+    _pwd = CryptContext(schemes=["bcrypt"], deprecated="auto")
+except (ImportError, ModuleNotFoundError):
+    _pwd = None
 from cryptography.fernet import Fernet
-from shared.config import get_settings
+try:
+    from backend.shared.config import get_settings
+except (ImportError, ModuleNotFoundError):
+    from shared.config import get_settings
 
 settings = get_settings()
 log = logging.getLogger("shared.security")
-_pwd = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 # ── API Keys ─────────────────────────────────────────────
@@ -41,7 +47,7 @@ def verify_api_key(api_key: str, key_hash: str) -> bool:
         if sha_hash == key_hash:
             return True
         # Check bcrypt hash fallback
-        if key_hash.startswith(("$2a$", "$2b$", "$2y$")):
+        if _pwd is not None and key_hash.startswith(("$2a$", "$2b$", "$2y$")):
             try:
                 return _pwd.verify(api_key[:72], key_hash)
             except Exception:

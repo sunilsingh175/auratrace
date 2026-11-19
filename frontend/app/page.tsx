@@ -1,94 +1,192 @@
-import Link from 'next/link';
-import { ArrowRight, Bot, Bug, CheckCircle2, Code2, GitBranch, PackageCheck, ShieldCheck, Workflow } from 'lucide-react';
+"use client";
 
-const features = [
-  { icon: Bug, title: 'Capture application failures', text: 'The SDK collects exception details and stack traces from your application and sends telemetry to the configured AuraTrace backend.' },
-  { icon: Bot, title: 'Diagnose in the backend', text: 'Backend workers analyze the event, compare it with relevant historical fixes, and prepare an AI-assisted diagnosis.' },
-  { icon: ShieldCheck, title: 'Validate before recovery', text: 'A repair is not automatically safe just because an LLM suggested it. The configured repair mechanism must authorize, test, and validate changes before applying them.' },
-];
+import React, { useState } from "react";
+import Link from "next/link";
+import {
+  Sparkles,
+  ArrowRight,
+  ShieldCheck,
+  Cpu,
+  GitPullRequest,
+  CheckCircle2,
+  Copy,
+  Terminal,
+  Zap,
+  Layers,
+  Bug,
+  RefreshCw,
+} from "lucide-react";
 
-const steps = [
-  ['01', 'Install the SDK', 'Add the package to your Python or Node.js application.'],
-  ['02', 'Configure the client', 'Set the backend endpoint and project credentials using environment variables.'],
-  ['03', 'Run your application', 'The SDK reports supported errors without requiring a monitoring dashboard.'],
-  ['04', 'Backend handles recovery', 'Detection, diagnosis, fix generation, validation, and authorized repair run server-side.'],
-];
+export default function HomePage() {
+  const [copied, setCopied] = useState(false);
 
-export default function Home() {
+  const copyCommand = (cmd: string) => {
+    navigator.clipboard.writeText(cmd);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   return (
-    <div className="space-y-16">
-      <section className="relative overflow-hidden rounded-3xl bg-gray-950 px-7 py-12 text-white md:px-12 md:py-16">
-        <div className="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-red-600/20 blur-3xl" />
-        <div className="relative max-w-3xl">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-200">
-            <span className="h-2 w-2 rounded-full bg-red-400" />
-            SDK-first AI self-healing
+    <div className="space-y-24 py-6">
+      {/* Hero Section */}
+      <section className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-b from-slate-900/80 to-slate-950 p-8 sm:p-14 text-center">
+        <h1 className="text-4xl font-extrabold tracking-tight sm:text-6xl text-white">
+          Install. Detect. Analyse.{" "}
+          <span className="bg-gradient-to-r from-red-400 via-rose-500 to-amber-400 bg-clip-text text-transparent">
+            Repair.
+          </span>
+        </h1>
+
+        <p className="mx-auto mt-6 max-w-2xl text-base sm:text-lg leading-relaxed text-slate-400">
+          AuraTrace is an automatic bug-repair SDK for developers. No mandatory registration, no monitoring dashboard to configure.
+          Install the SDK, connect GitHub, and let the backend diagnose and repair bugs in the background.
+        </p>
+
+        {/* Quickstart Code Box */}
+        <div className="mx-auto mt-8 max-w-lg rounded-2xl border border-slate-800 bg-slate-950 p-4 text-left shadow-2xl">
+          <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
+            <span className="flex items-center gap-2 text-xs font-mono text-slate-400">
+              <Terminal className="h-3.5 w-3.5 text-red-400" />
+              terminal installation
+            </span>
+            <button
+              onClick={() => copyCommand("pip install auratrace-sdk")}
+              className="flex items-center gap-1 rounded px-2 py-0.5 text-xs text-slate-400 hover:text-white"
+            >
+              <Copy className="h-3 w-3" />
+              {copied ? "Copied!" : "Copy"}
+            </button>
           </div>
-          <h1 className="text-4xl font-semibold leading-tight tracking-tight md:text-6xl">
-            Recover from application failures with <span className="text-red-400">AuraTrace.</span>
-          </h1>
-          <p className="mt-6 max-w-2xl text-base leading-7 text-gray-300 md:text-lg">
-            Integrate a small SDK into your application. AuraTrace sends crash telemetry to the backend, where detection, AI diagnosis, fix validation, and authorized repair are processed.
+          <div className="pt-3 font-mono text-xs text-slate-200">
+            <span className="text-red-400">$</span> pip install auratrace-sdk<br />
+            <span className="text-slate-500"># or: npm install @auratrace/sdk</span>
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="mt-8 flex flex-wrap justify-center gap-4">
+          <Link
+            href="/install"
+            className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-red-600/30 transition hover:bg-red-500"
+          >
+            <span>Install SDK</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/how-it-works"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-6 py-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+          >
+            <span>How It Works Overview</span>
+          </Link>
+        </div>
+      </section>
+
+      {/* Main Features & Benefits Grid */}
+      <section className="space-y-10">
+        <div className="text-center">
+          <p className="text-xs font-bold uppercase tracking-wider text-red-400">Capabilities</p>
+          <h2 className="mt-2 text-3xl font-bold tracking-tight text-white">
+            Everything Happens Behind the Scenes
+          </h2>
+          <p className="mx-auto mt-3 max-w-2xl text-sm text-slate-400">
+            Traditional tools force you to monitor dashboards and manually interpret stack traces. AuraTrace detects failures, validates patches in isolated sandboxes, and delivers automated Pull Requests.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/python" className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700">
-              Integrate Python SDK <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link href="/nodejs" className="inline-flex items-center gap-2 rounded-lg border border-white/20 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10">
-              Integrate Node.js SDK
-            </Link>
-          </div>
-          <p className="mt-5 text-xs text-gray-400">No live monitoring dashboard is required. Runtime processing happens in the backend.</p>
         </div>
-      </section>
 
-      <section>
-        <div className="max-w-2xl">
-          <p className="text-sm font-semibold uppercase tracking-widest text-red-600">What AuraTrace does</p>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Your app runs. The backend does the heavy work.</h2>
-          <p className="mt-3 leading-7 text-gray-600">The frontend is documentation for developers. It does not display live logs, incident streams, monitoring graphs, or real-time anomaly feeds.</p>
-        </div>
-        <div className="mt-7 grid gap-5 md:grid-cols-3">
-          {features.map(({ icon: Icon, title, text }) => (
-            <article key={title} className="rounded-2xl border border-gray-200 bg-white p-6">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-red-600"><Icon className="h-5 w-5" /></div>
-              <h3 className="mt-5 text-lg font-semibold">{title}</h3>
-              <p className="mt-2 text-sm leading-6 text-gray-600">{text}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-widest text-red-600">Integration path</p>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Four steps to connect your app</h2>
-          <p className="mt-3 leading-7 text-gray-600">Choose the SDK for your runtime, configure it, and let the backend process telemetry and repair workflows.</p>
-          <Link href="/how-it-works" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-red-600 hover:text-red-700">Read the architecture <ArrowRight className="h-4 w-4" /></Link>
-        </div>
-        <div className="space-y-3">
-          {steps.map(([number, title, text]) => (
-            <div key={number} className="flex gap-4 rounded-xl border border-gray-200 bg-white p-4">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-sm font-semibold text-gray-700">{number}</span>
-              <div><h3 className="font-semibold">{title}</h3><p className="mt-1 text-sm leading-6 text-gray-600">{text}</p></div>
+        <div className="grid gap-6 md:grid-cols-3">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 transition hover:border-slate-700">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/10 text-red-400">
+              <Zap className="h-5 w-5" />
             </div>
-          ))}
+            <h3 className="mt-4 text-base font-semibold text-white">Zero Dashboard Overhead</h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-400">
+              No account creation, project onboarding forms, or dashboard setup. The SDK self-generates an anonymous installation identifier upon initialization.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 transition hover:border-slate-700">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/10 text-rose-400">
+              <Cpu className="h-5 w-5" />
+            </div>
+            <h3 className="mt-4 text-base font-semibold text-white">AI Root Cause & Patching</h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-400">
+              Uses Isolation Forest for anomaly detection, RAG for historical fix matching, and LLMs to synthesize targeted unified diff patches.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 transition hover:border-slate-700">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <h3 className="mt-4 text-base font-semibold text-white">Sandbox Safety Gate</h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-400">
+              Every patch undergoes AST safety verification, forbidden pattern blocking, and isolated unit test execution before any GitHub action occurs.
+            </p>
+          </div>
         </div>
       </section>
 
-      <section className="rounded-2xl border border-gray-200 bg-white p-6 md:p-8">
-        <div className="flex items-start gap-4">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-100"><PackageCheck className="h-5 w-5" /></div>
-          <div className="flex-1">
-            <h2 className="text-xl font-semibold">Choose your SDK</h2>
-            <p className="mt-2 text-sm leading-6 text-gray-600">Use the runtime documentation for exact package commands, configuration, and code examples. Verify package names and supported initialization options against the SDK version in your repository before production use.</p>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <Link href="/python" className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold hover:border-red-300 hover:text-red-600"><Code2 className="h-4 w-4" /> Python guide</Link>
-              <Link href="/nodejs" className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold hover:border-red-300 hover:text-red-600"><GitBranch className="h-4 w-4" /> Node.js guide</Link>
-              <Link href="/how-it-works" className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold hover:border-red-300 hover:text-red-600"><Workflow className="h-4 w-4" /> Backend workflow</Link>
-            </div>
+      {/* 3 Outcome Modes Overview */}
+      <section className="rounded-3xl border border-slate-800 bg-slate-900/40 p-8 sm:p-12">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-red-400">Repair Outcomes</span>
+            <h2 className="mt-1 text-2xl font-bold text-white">Flexible Developer Control</h2>
+            <p className="mt-2 text-sm text-slate-400">
+              Choose the degree of automation that matches your team's workflow.
+            </p>
           </div>
-          <CheckCircle2 className="hidden h-5 w-5 text-green-600 sm:block" />
+          <Link
+            href="/repair-modes"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-400 hover:text-red-300"
+          >
+            Compare Repair Modes <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          <div className="rounded-xl border border-slate-800 bg-slate-950 p-5">
+            <div className="text-xs font-mono font-bold text-red-400 uppercase">1. Autonomous Repair</div>
+            <p className="mt-2 text-xs text-slate-300">
+              Detect → Analyse → Fix → Test → PR → Auto-Merge → Deployment. Fully automated workflow for rapid hotfixes.
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-950 p-5">
+            <div className="text-xs font-mono font-bold text-rose-400 uppercase">2. Automatic PR (Recommended)</div>
+            <p className="mt-2 text-xs text-slate-300">
+              Detect → Analyse → Fix → Test → Create PR → Developer reviews and merges with complete test evidence.
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-950 p-5">
+            <div className="text-xs font-mono font-bold text-amber-400 uppercase">3. Notification Only</div>
+            <p className="mt-2 text-xs text-slate-300">
+              Detect → Analyse → Generate Suggested Fix → Notify Developer. No repository access or code modifications.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Call to action */}
+      <section className="rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/40 via-slate-900 to-slate-950 p-8 text-center sm:p-12">
+        <h2 className="text-2xl font-bold text-white sm:text-3xl">
+          Ready to let your application repair its own bugs?
+        </h2>
+        <p className="mx-auto mt-3 max-w-xl text-sm text-slate-400">
+          Get started in under two minutes. Install the SDK into your Python or Node.js codebase.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-4">
+          <Link
+            href="/install"
+            className="rounded-xl bg-red-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md hover:bg-red-500"
+          >
+            Get Started
+          </Link>
+          <Link
+            href="/docs"
+            className="rounded-xl border border-slate-700 bg-slate-900 px-6 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+          >
+            Read Documentation
+          </Link>
         </div>
       </section>
     </div>

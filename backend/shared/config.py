@@ -1,9 +1,39 @@
 """
 Central configuration loaded from environment variables.
 """
+import os
 from typing import Optional
 from functools import lru_cache
-from pydantic_settings import BaseSettings, SettingsConfigDict
+
+try:
+    from pydantic_settings import BaseSettings, SettingsConfigDict
+except ImportError:
+    from pydantic import BaseModel
+    class BaseSettings(BaseModel):
+        def __init__(self, **values):
+            init_vals = {}
+            for field_name, field in self.model_fields.items():
+                env_val = os.getenv(field_name) or os.getenv(field_name.lower()) or os.getenv(field_name.upper())
+                if env_val is not None:
+                    if field.annotation is int or field.annotation == int:
+                        try:
+                            init_vals[field_name] = int(env_val)
+                        except ValueError:
+                            pass
+                    elif field.annotation is float or field.annotation == float:
+                        try:
+                            init_vals[field_name] = float(env_val)
+                        except ValueError:
+                            pass
+                    elif field.annotation is bool or field.annotation == bool:
+                        init_vals[field_name] = env_val.lower() in ("true", "1", "yes")
+                    else:
+                        init_vals[field_name] = env_val
+            init_vals.update(values)
+            super().__init__(**init_vals)
+
+    def SettingsConfigDict(**kwargs):
+        return {}
 
 
 class Settings(BaseSettings):

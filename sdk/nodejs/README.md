@@ -1,31 +1,36 @@
-# AuraTrace Node.js SDK
+﻿# AuraTrace Node.js SDK
 
-<<<<<<< HEAD
-AuraTrace is an automatic crash-capture client.
+Automatic crash-capture client for Node.js applications.
 
 ## Installation
-=======
-Zero-config crash capture for Node.js applications.
-
-## Install
->>>>>>> 9f420d2609525d61c582cceb64279c1885f42862
 
 ```bash
 npm install @auratrace/node
 ```
 
-<<<<<<< HEAD
-Import it once during application startup:
+## Quick start
+
+Import the SDK during application startup:
 
 ```typescript
 import "@auratrace/node";
 ```
 
-That is the complete integration for unhandled process failures. Importing AuraTrace automatically installs handlers for `uncaughtException` and `unhandledRejection`, detects application metadata from `package.json`, and sends diagnostic events asynchronously.
+The existing project documentation describes automatic handling of
+`uncaughtException` and `unhandledRejection`. Configure a project-scoped
+API key and optional backend endpoint using environment variables.
 
-Use a project-scoped `AURATRACE_API_KEY` and optionally `AURATRACE_ENDPOINT`. Never use an AuraTrace master/admin key in an application.
+```dotenv
+AURATRACE_API_KEY=your_project_scoped_key
+AURATRACE_ENDPOINT=http://localhost:8000
+```
 
-## Optional explicit configuration
+Do not embed master or administrator keys in application code.
+
+## Explicit configuration
+
+The existing documentation also describes this configuration API.
+Verify the export against the installed package version before using it.
 
 ```typescript
 import { AuraTrace } from "@auratrace/node";
@@ -36,50 +41,18 @@ AuraTrace.init({
 });
 ```
 
-## Optional manual capture and HTTP telemetry
-
-Manual capture plus Express/Connect middleware remain available for caught exceptions and request-level telemetry. They are not required for automatic crash detection.
-
-The SDK fails silently when the AuraTrace backend is unavailable so observability cannot interrupt the host application.
-=======
-## Quick Start
-
-```javascript
-const auratrace = require('@auratrace/node');
-
-auratrace.init({ apiKey: 'aura_live_...' });
-```
-
-That's it. Now every uncaught exception and unhandled rejection
-is automatically captured and sent to AuraTrace.
-
-## TypeScript
-
-```typescript
-import { init, captureException, captureEvent } from '@auratrace/node';
-
-init({ apiKey: 'aura_live_...' });
-```
-
 ## Manual capture
 
-```javascript
-try {
-  await processPayment();
-} catch (err) {
-  auratrace.captureException(err);
-}
-
-auratrace.captureEvent('latency', { latencyMs: 3500, endpoint: '/api/checkout' });
-```
+Manual exception capture and request telemetry are optional features
+described by the project documentation. Verify their method names
+and middleware exports against the installed SDK implementation.
 
 ## Environment variables
 
 | Variable | Description |
-|----------|-------------|
-| `AURATRACE_API_KEY` | API key (alternative to code) |
-| `AURATRACE_ENDPOINT` | Override endpoint |
-| `AURATRACE_SERVICE` | Service name |
-| `AURATRACE_ENV` | Environment |
-| `AURATRACE_DISABLED` | Set to `1` to disable |
->>>>>>> 9f420d2609525d61c582cceb64279c1885f42862
+|---|---|
+| `AURATRACE_API_KEY` | Project-scoped API key |
+| `AURATRACE_ENDPOINT` | Backend endpoint override |
+| `AURATRACE_SERVICE` | Optional service name; verify SDK support |
+| `AURATRACE_ENV` | Optional environment name; verify SDK support |
+| `AURATRACE_DISABLED` | Optional disable flag; verify SDK support |

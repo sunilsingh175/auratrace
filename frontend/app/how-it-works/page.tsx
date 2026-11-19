@@ -1,43 +1,158 @@
-import Link from 'next/link';
-import { ArrowLeft, ArrowDown, Server, ShieldCheck, BrainCircuit, Database, PackageCheck, Code2 } from 'lucide-react';
+"use client";
 
-const stages = [
-  { icon: Code2, title: '1. Developer application + SDK', text: 'The SDK captures supported exceptions, stack traces, and relevant context, then sends telemetry to the configured backend endpoint.' },
-  { icon: Server, title: '2. Ingestion API and queue', text: 'The FastAPI ingestion service validates incoming payloads and queues events so application requests do not need to wait for database processing.' },
-  { icon: BrainCircuit, title: '3. Detection and diagnosis', text: 'Backend workers evaluate telemetry for anomalies, retrieve relevant historical fixes, and ask the configured diagnostic model to propose a root cause and repair.' },
-  { icon: Database, title: '4. Repair validation', text: 'The repair workflow checks the proposed change in a controlled environment, runs relevant tests, and applies configured safety rules.' },
-  { icon: ShieldCheck, title: '5. Authorized recovery', text: 'Only an explicitly configured and authorized repair/deployment mechanism can apply a source-code change. Failed validation should stop the repair; deployed changes need rollback safeguards.' },
-  { icon: PackageCheck, title: '6. Result and verification', text: 'The backend verifies recovery and can return supported status or diagnostic information to the SDK. The SDK itself does not safely rewrite arbitrary application source code.' },
-];
+import React from "react";
+import Link from "next/link";
+import {
+  Workflow,
+  Download,
+  GitBranch,
+  Settings,
+  Activity,
+  Server,
+  BrainCircuit,
+  Wrench,
+  ShieldCheck,
+  CheckCircle2,
+  RefreshCw,
+  ArrowDown,
+  ArrowRight,
+} from "lucide-react";
 
 export default function HowItWorksPage() {
+  const steps = [
+    {
+      num: 1,
+      title: "SDK Installation",
+      desc: "Developer installs AuraTrace SDK using pip or npm and initializes it in their application.",
+      icon: Download,
+    },
+    {
+      num: 2,
+      title: "GitHub Authorization",
+      desc: "Developer connects their GitHub account through the official AuraTrace GitHub App or terminal CLI and selects target repositories.",
+      icon: GitBranch,
+    },
+    {
+      num: 3,
+      title: "Select Repair Mode",
+      desc: "Developer chooses Autonomous Repair, Automatic PR, or Notification Only based on their operational workflow.",
+      icon: Settings,
+    },
+    {
+      num: 4,
+      title: "Application Monitoring",
+      desc: "Developer runs application normally. SDK captures supported exceptions, API failures, database errors, and runtime context in the background.",
+      icon: Activity,
+    },
+    {
+      num: 5,
+      title: "Telemetry Ingestion",
+      desc: "SDK sends telemetry to AuraTrace backend. FastAPI validates headers (X-Installation-Id) and enqueues events into Redis.",
+      icon: Server,
+    },
+    {
+      num: 6,
+      title: "Anomaly Detection",
+      desc: "Isolation Forest machine learning models analyze incoming telemetry and identify unusual or severe application anomalies.",
+      icon: BrainCircuit,
+    },
+    {
+      num: 7,
+      title: "AI Diagnosis",
+      desc: "AI analyses the error, surrounding source code, and historical fixes using ChromaDB Vector RAG and LLM inference.",
+      icon: BrainCircuit,
+    },
+    {
+      num: 8,
+      title: "Code Fix Generation",
+      desc: "The diagnostic engine generates a surgical, minimal unified Git diff to repair the culprit function.",
+      icon: Wrench,
+    },
+    {
+      num: 9,
+      title: "Patch Validation",
+      desc: "AuraTrace validates the patch inside an isolated sandbox using AST security filters and relevant test executions.",
+      icon: ShieldCheck,
+    },
+    {
+      num: 10,
+      title: "Automated Repair",
+      desc: "Based on the selected mode, AuraTrace creates a GitHub Pull Request, executes an authorized merge, or delivers a diagnostic notification.",
+      icon: CheckCircle2,
+    },
+    {
+      num: 11,
+      title: "Final Health Check",
+      desc: "After deployment, AuraTrace checks application telemetry to ensure stability, with automated rollback guards if anomalies re-spike.",
+      icon: RefreshCw,
+    },
+  ];
+
   return (
-    <div className="mx-auto max-w-4xl space-y-10">
-      <Link href="/" className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-red-600"><ArrowLeft className="h-4 w-4" /> SDK overview</Link>
-      <header>
-        <p className="text-sm font-semibold uppercase tracking-widest text-red-600">Architecture</p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight">Crash in the app. Diagnosis and repair in the backend.</h1>
-        <p className="mt-4 max-w-3xl text-lg leading-8 text-gray-600">AuraTrace is SDK-first. The website documents installation and configuration; it is not a live monitoring console.</p>
-      </header>
-      <div className="space-y-3">
-        {stages.map(({ icon: Icon, title, text }, index) => (
-          <div key={title}>
-            <article className="flex gap-4 rounded-2xl border border-gray-200 bg-white p-5 md:p-6">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600"><Icon className="h-5 w-5" /></div>
-              <div><h2 className="font-semibold">{title}</h2><p className="mt-2 text-sm leading-6 text-gray-600">{text}</p></div>
-            </article>
-            {index < stages.length - 1 && <div className="flex justify-center py-2 text-gray-400"><ArrowDown className="h-5 w-5" /></div>}
+    <div className="space-y-16 py-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+          How the Pipeline Works
+        </h1>
+        <p className="mt-3 max-w-2xl text-base text-slate-400">
+          From SDK install to automated bug repair in 11 continuous steps. The website is purely documentation; monitoring and repair happen entirely in the background.
+        </p>
+      </div>
+
+      {/* 11 Steps Flow */}
+      <div className="space-y-4">
+        {steps.map((step, idx) => {
+          const Icon = step.icon;
+          return (
+            <div key={step.num}>
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 rounded-2xl border border-slate-800 bg-slate-900/50 p-5 transition hover:border-slate-700 hover:bg-slate-900">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-500/10 font-mono text-xs font-bold text-red-400">
+                  {step.num}
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <Icon className="h-4 w-4 text-slate-400" />
+                    <h2 className="text-base font-semibold text-white">{step.title}</h2>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">{step.desc}</p>
+                </div>
+              </div>
+
+              {idx < steps.length - 1 && (
+                <div className="flex justify-center py-2 text-slate-700">
+                  <ArrowDown className="h-4 w-4" />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Three Outcomes Summary Box */}
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/40 p-8 space-y-6">
+        <h2 className="text-xl font-bold text-white">Three Possible Repair Outcomes</h2>
+        <div className="grid gap-4 md:grid-cols-3">
+          <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+            <h3 className="text-xs font-mono font-bold text-red-400 uppercase">1. Autonomous Repair</h3>
+            <p className="mt-2 text-xs text-slate-400 leading-relaxed">
+              Automatic workflow: Detect → Analyse → Fix → Test → PR → Authorized Merge → Deployment
+            </p>
           </div>
-        ))}
-      </div>
-      <aside className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
-        <h2 className="font-semibold text-amber-950">Safety boundary</h2>
-        <p className="mt-2 text-sm leading-6 text-amber-900">An LLM-generated patch is a proposal, not proof of a correct fix. Automatic application requires scoped permissions, sandbox tests, approval policy, deployment checks, and rollback. The SDK should not independently rewrite arbitrary files in the developer's application.</p>
-      </aside>
-      <div className="flex flex-wrap gap-3">
-        <Link href="/python" className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700">Python SDK guide</Link>
-        <Link href="/nodejs" className="rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold hover:bg-gray-50">Node.js SDK guide</Link>
-      </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+            <h3 className="text-xs font-mono font-bold text-rose-400 uppercase">2. Automatic PR</h3>
+            <p className="mt-2 text-xs text-slate-400 leading-relaxed">
+              Developer approval: Detect → Analyse → Fix → Test → Create PR → Developer Reviews & Merges
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+            <h3 className="text-xs font-mono font-bold text-amber-400 uppercase">3. Notification Only</h3>
+            <p className="mt-2 text-xs text-slate-400 leading-relaxed">
+              No repo changes: Detect → Analyse → Generate Suggested Fix → Notify Developer
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

@@ -132,32 +132,56 @@ def parse_llm_response(text: str) -> Dict[str, Any]:
 
 
 def _fallback_diagnosis(incident: dict) -> Dict[str, Any]:
-    """Provides high-quality deterministic diagnosis when Gemini API key is missing or offline."""
-    err_type = str(incident.get("error_type") or "RuntimeError")
-    err_msg = str(incident.get("error_message") or incident.get("root_cause") or "Unexpected runtime exception")
-    svc_name = str(incident.get("service_name") or "service")
-    
-    file_match = re.search(r"([a-zA-Z0-9_\-/]+\.(?:js|ts|py|go))", incident.get("stack_trace") or "")
-    target_file = file_match.group(1) if file_match else "src/handler.js"
+    """Provide a conservative diagnosis when the LLM is unavailable.
 
-    diff = f"""--- a/{target_file}
-+++ b/{target_file}
-@@ -40,4 +40,8 @@
--    const result = data.amount;
-+    if (!data || typeof data !== 'object') {{
-+        throw new Error('Invalid payload: data object required');
-+    }}
-+    const result = data.amount || 0;
-"""
+    Do not fabricate a code diff without source context. A repairable patch
+    must come from a model response or another source-aware patch generator.
+    """
+    err_type = str(incident.get("error_type") or "RuntimeError")
+    err_msg = str(
+        incident.get("error_message")
+        or incident.get("root_cause")
+        or "Unexpected runtime exception"
+    )
+    svc_name = str(incident.get("service_name") or "service")
+    stack_trace = str(incident.get("stack_trace") or "")
+
+    file_match = re.search(
+        r"([a-zA-Z0-9_./\\-]+\.(?:js|jsx|ts|tsx|py|go|java|cs|rb|php))",
+        stack_trace,
+    )
+    target_file = file_match.group(1) if file_match else None
+
+    if target_file:
+        root_cause = (
+            f"The {svc_name} service reported {err_type} in or near "
+            f"{target_file}. The exact faulty code could not be verified "
+            "because source context is unavailable."
+        )
+        affected_files = [target_file]
+    else:
+        root_cause = (
+            f"The {svc_name} service reported {err_type}. "
+            "The exact root cause and target file could not be verified."
+        )
+        affected_files = []
 
     return {
-        "what_happened": f"The {svc_name} service failed with {err_type}: {err_msg}.",
-        "root_cause": f"Unchecked property access or undefined variable dereference in {target_file}.",
-        "fix_explanation": f"Added defensive validation guards to verify that parameters exist before accessing properties.",
-        "affected_files": [target_file],
-        "code_patch": diff.strip(),
-        "confidence": 0.85,
-        "raw_response": "Heuristic fallback diagnosis applied.",
+        "what_happened": (
+            f"The {svc_name} service reported {err_type}: {err_msg}. "
+            "Automated model-based diagnosis was unavailable, so a "
+            "source-aware fix could not be generated safely."
+        ),
+        "root_cause": root_cause,
+        "fix_explanation": (
+            "No code changes were generated. Inspect the relevant source "
+            "and stack trace, then generate and validate a language-correct "
+            "patch before enabling automated repair."
+        ),
+        "affected_files": affected_files,
+        "code_patch": "",
+        "confidence": 0.25,
+        "raw_response": "Safe fallback: no patch generated without source context.",
     }
 
 

@@ -12,12 +12,9 @@ import time
 import hashlib
 import secrets
 import string
-<<<<<<< HEAD
 from collections import defaultdict
-=======
 import re
 import importlib
->>>>>>> 9f420d2609525d61c582cceb64279c1885f42862
 from datetime import datetime, timezone, timedelta
 from typing import Optional, Dict, Any, List, Set
 
@@ -47,13 +44,6 @@ Counter = None
 generate_latest = None
 
 try:
-<<<<<<< HEAD
-    from .auth import router as auth_router, init_auth_table, require_admin, get_current_user, _decode_token
-    from backend.repair_engine.api import router as repair_router
-except ImportError:
-    from auth import router as auth_router, init_auth_table, require_admin, get_current_user, _decode_token
-    from backend.repair_engine.api import router as repair_router
-=======
     _prom = importlib.import_module("prometheus_client")
     Counter = getattr(_prom, "Counter", None)
     generate_latest = getattr(_prom, "generate_latest", None)
@@ -62,21 +52,43 @@ except ImportError:
         PROMETHEUS_AVAILABLE = True
 except Exception:
     PROMETHEUS_AVAILABLE = False
+
 try:
-    from backend.ingestion_service.auth import router as auth_router, init_auth_table, require_admin, get_current_user, authenticate_project
+    from backend.ingestion_service.auth import (
+        router as auth_router, init_auth_table, require_admin,
+        get_current_user, _decode_token, authenticate_project
+    )
+    from backend.repair_engine.api import router as repair_router
     from backend.ingestion_service.settings_routes import router as settings_router
-    from backend.ingestion_service.schemas import EventPayload, CreateProjectRequest, CreateProjectResponse, IngestResponse, ProjectCreatePayload
+    from backend.ingestion_service.schemas import (
+        EventPayload, CreateProjectRequest, CreateProjectResponse,
+        IngestResponse, ProjectCreatePayload
+    )
     from backend.ingestion_service.producer import publish_event
 except (ImportError, ModuleNotFoundError):
     try:
-        from .auth import router as auth_router, init_auth_table, require_admin, get_current_user, authenticate_project
+        from .auth import (
+            router as auth_router, init_auth_table, require_admin,
+            get_current_user, _decode_token, authenticate_project
+        )
+        from backend.repair_engine.api import router as repair_router
         from .settings_routes import router as settings_router
-        from .schemas import EventPayload, CreateProjectRequest, CreateProjectResponse, IngestResponse, ProjectCreatePayload
+        from .schemas import (
+            EventPayload, CreateProjectRequest, CreateProjectResponse,
+            IngestResponse, ProjectCreatePayload
+        )
         from .producer import publish_event
     except (ImportError, ModuleNotFoundError):
-        from auth import router as auth_router, init_auth_table, require_admin, get_current_user, authenticate_project
+        from auth import (
+            router as auth_router, init_auth_table, require_admin,
+            get_current_user, _decode_token, authenticate_project
+        )
+        from backend.repair_engine.api import router as repair_router
         from settings_routes import router as settings_router
-        from schemas import EventPayload, CreateProjectRequest, CreateProjectResponse, IngestResponse, ProjectCreatePayload
+        from schemas import (
+            EventPayload, CreateProjectRequest, CreateProjectResponse,
+            IngestResponse, ProjectCreatePayload
+        )
         from producer import publish_event
 
 try:
@@ -87,8 +99,6 @@ except (ImportError, ModuleNotFoundError):
     from shared.sanitizer import error_signature, sanitize_dict
     from shared.security import generate_api_key, verify_api_key as verify_api_key_hash
     from shared.database import get_db_pool
-
->>>>>>> 9f420d2609525d61c582cceb64279c1885f42862
 
 # ============================================================
 # Logging Setup
@@ -148,6 +158,14 @@ class ConnectionManager:
         self.project_connections: Dict[str, Set[WebSocket]] = defaultdict(set)
         self.admin_connections: Set[WebSocket] = set()
         self.global_connections: Set[WebSocket] = set()
+
+    @property
+    def active_connections(self) -> Set[WebSocket]:
+        """Return the set of all registered WebSocket connections across all scopes."""
+        conns: Set[WebSocket] = set(self.admin_connections) | set(self.global_connections)
+        for connections in self.project_connections.values():
+            conns.update(connections)
+        return conns
 
     async def connect(self, websocket: WebSocket, project_id: Optional[str] = None, is_admin: bool = False):
         await websocket.accept()
@@ -347,10 +365,10 @@ async def redis_pubsub_bridge():
 # ============================================================
 
 app = FastAPI(
-    title="⚡ AuraTrace Autonomous Diagnostics Platform API",
+    title="âš¡ AuraTrace Autonomous Diagnostics Platform API",
     version="2.0.0",
     description="""
-# 🚀 AuraTrace
+# ðŸš€ AuraTrace
 Autonomous telemetry ingestion pipeline, real-time Isolation Forest anomaly detection, pgvector similarity search, and RAG crash diagnostics doctor.
     """,
     docs_url=None,  # We serve our custom styled Swagger UI at /docs
@@ -366,14 +384,24 @@ Autonomous telemetry ingestion pipeline, real-time Isolation Forest anomaly dete
     ],
 )
 
+try:
+    from backend.ingestion_service.adoption_routes import (
+        router as adoption_router, increment_error_counter, increment_repair_counter
+    )
+except (ImportError, ModuleNotFoundError):
+    try:
+        from .adoption_routes import (
+            router as adoption_router, increment_error_counter, increment_repair_counter
+        )
+    except (ImportError, ModuleNotFoundError):
+        from adoption_routes import (
+            router as adoption_router, increment_error_counter, increment_repair_counter
+        )
+
 app.include_router(auth_router, prefix="/api/v1")
-app.include_router(auth_router)
-<<<<<<< HEAD
 app.include_router(repair_router, prefix="/api/v1")
-=======
 app.include_router(settings_router, prefix="/api")
-app.include_router(settings_router)
->>>>>>> 9f420d2609525d61c582cceb64279c1885f42862
+app.include_router(adoption_router)
 
 @app.on_event("startup")
 async def startup_event():
@@ -387,10 +415,6 @@ async def startup_event():
     if db_engine:
         try:
             async with db_engine.begin() as conn:
-<<<<<<< HEAD
-                bootstrap_key = os.getenv("DEFAULT_PROJECT_BOOTSTRAP_KEY", MASTER_API_KEY or generate_alphanumeric_api_key(32))
-                default_hash = hashlib.sha256(bootstrap_key.encode("utf-8")).hexdigest()
-=======
                 # 1. Ensure projects table
                 await conn.execute(text("""
                     CREATE TABLE IF NOT EXISTS projects (
@@ -490,13 +514,17 @@ async def startup_event():
                 await conn.execute(text("CREATE INDEX IF NOT EXISTS incidents_source_idx ON incidents (source);"))
 
                 # 4. Seed default project and attach orphan services
-                default_hash = hashlib.sha256(b"at_live_master_auratrace_2026").hexdigest()
->>>>>>> 9f420d2609525d61c582cceb64279c1885f42862
-                await conn.execute(text("""
-                    INSERT INTO projects (id, name, api_key_hash)
-                    VALUES ('00000000-0000-0000-0000-000000000001', 'AuraTrace Production Platform', :hash)
-                    ON CONFLICT (id) DO NOTHING;
-                """), {"hash": default_hash})
+                bootstrap_key = os.getenv("DEFAULT_PROJECT_BOOTSTRAP_KEY") or MASTER_API_KEY
+                default_hash = hashlib.sha256(bootstrap_key.encode("utf-8")).hexdigest() if bootstrap_key else None
+                if default_hash:
+                    await conn.execute(text("""
+                        INSERT INTO projects (id, name, api_key_hash)
+                        VALUES ('00000000-0000-0000-0000-000000000001',
+                                'AuraTrace Production Platform', :hash)
+                        ON CONFLICT (id) DO NOTHING;
+                    """), {"hash": default_hash})
+                else:
+                    logger.warning("Default project bootstrap skipped: configure DEFAULT_PROJECT_BOOTSTRAP_KEY or AURA_MASTER_API_KEY.")
             logger.info("AuraTrace database schema & default project bootstrap verified.")
         except Exception as exc:
             logger.warning(f"AuraTrace database bootstrap check: {exc}")
@@ -714,6 +742,7 @@ class TelemetryPayload(BaseModel):
     version: Optional[str] = Field("1.0.0", description="Application release version")
     message: Optional[str] = Field("Log event emitted", description="Log payload or exception message")
     level: Optional[str] = Field("INFO", description="Log severity: DEBUG, INFO, WARN, ERROR, CRITICAL")
+    event_type: Optional[str] = Field(None, description="Event category: info, error, exception, crash, latency, simulation_crash")
     error_type: Optional[str] = Field(None, description="Exception class (e.g. 'sqlalchemy.exc.TimeoutError')")
     stack_trace: Optional[str] = Field(None, description="Complete Python/Node.js stack traceback")
     raw_stack_trace: Optional[str] = Field(None, description="Complete Python/Node.js stack traceback alias")
@@ -1113,19 +1142,19 @@ window.addEventListener('DOMContentLoaded', () => {
     </a>
     <div class="trace-nav-links">
       <a href="http://localhost:3000/dashboard" target="_blank" class="trace-link primary">
-        📊 Dashboard ↗
+        ðŸ“Š Dashboard â†—
       </a>
       <a href="http://localhost:3000/services" target="_blank" class="trace-link">
-        ⚡ Detected Services
+        âš¡ Detected Services
       </a>
       <a href="/scalar" class="trace-link">
-        ⚡ Scalar
+        âš¡ Scalar
       </a>
       <a href="/redoc" class="trace-link">
-        📖 ReDoc
+        ðŸ“– ReDoc
       </a>
       <a href="/api/v1/health" target="_blank" class="trace-link">
-        🟢 Health
+        ðŸŸ¢ Health
       </a>
     </div>
   `;
@@ -1372,7 +1401,7 @@ async def auto_discover_service(
                 )
                 created = create_res.first()
                 if created:
-                    logger.info(f"⚡ Auto-discovered new service '{service_id}' ({runtime}) in project '{proj_id}'.")
+                    logger.info(f"âš¡ Auto-discovered new service '{service_id}' ({runtime}) in project '{proj_id}'.")
                     return str(created[0])
     except Exception as exc:
         logger.warning(f"Auto-discovery service update warning for '{service_id}' in project '{proj_id}': {exc}")
@@ -1735,6 +1764,11 @@ async def ingest_v1(
         str(project["id"]),
         event_data,
     )
+    if payload.error_type or getattr(payload, "event_type", "error") in ("crash", "error"):
+        try:
+            increment_error_counter(1)
+        except Exception:
+            pass
 
     sig = None
     if payload.error_type and (payload.error_message or payload.stack_trace):
@@ -1750,6 +1784,10 @@ async def ingest_v1(
             "id": str(event_id),
             "project_id": str(project["id"]),
             "type": "TELEMETRY",
+        "event_type": (
+            (payload.event_type or "").strip().lower()
+            or ("error" if payload.error_type or level.upper() in {"ERROR", "CRITICAL"} else "info")
+        ),
             "service_id": str(payload.service_name or "unknown"),
             "runtime": (payload.runtime.language if payload.runtime else "python") or "node",
             "environment": payload.environment or "production",
@@ -1920,6 +1958,10 @@ async def ingest_telemetry(
         "id": event_id,
         "project_id": project_id,
         "type": "TELEMETRY",
+        "event_type": (
+            (payload.event_type or "").strip().lower()
+            or ("error" if payload.error_type or level.upper() in {"ERROR", "CRITICAL"} else "info")
+        ),
         "source": source,
         "service_id": svc_id,
         "runtime": runtime,
@@ -3653,11 +3695,11 @@ async def health_check():
                 # Calculate real queue throughput from entries read over window
                 ml_entries_processed = entries_read
             else:
-                # Consumer group not found — worker has not registered yet
+                # Consumer group not found â€” worker has not registered yet
                 ml_worker_status = "degraded"
                 ml_entries_processed = 0
         except Exception:
-            # Cannot probe Redis stream groups — treat as degraded, not healthy
+            # Cannot probe Redis stream groups â€” treat as degraded, not healthy
             ml_worker_status = "degraded"
             ml_entries_processed = 0
 
@@ -3668,10 +3710,10 @@ async def health_check():
                 subscriber_count = int(sub_info[0][1])
                 rag_doctor_status = "healthy" if subscriber_count > 0 else "degraded"
             else:
-                # No subscriber data returned — RAG service not subscribed
+                # No subscriber data returned â€” RAG service not subscribed
                 rag_doctor_status = "degraded"
         except Exception:
-            # Cannot probe PubSub — treat as degraded, not healthy
+            # Cannot probe PubSub â€” treat as degraded, not healthy
             rag_doctor_status = "degraded"
 
     except Exception as exc:
@@ -3736,7 +3778,7 @@ async def health_check():
         "redis_memory_used": redis_memory_used,
         "postgres_status": postgres_status,
         "postgres_connections": postgres_connections,
-        # Three distinct pgvector concepts — do not conflate these:
+        # Three distinct pgvector concepts â€” do not conflate these:
         "embedding_dimension": embedding_dimension,       # model constant (384-dim vectors)
         "vector_index_count": vector_idx_count,           # actual IVFFlat/HNSW indexes in pg_indexes
         "indexed_knowledge_records": indexed_embeddings_count,  # rows in historical_fixes with embeddings
@@ -3832,4 +3874,5 @@ else:
     @app.get("/metrics", tags=["System Health"], summary="Prometheus metrics exporter")
     async def metrics():
         return Response("# Prometheus metrics exporter unavailable\n", media_type="text/plain")
+
 

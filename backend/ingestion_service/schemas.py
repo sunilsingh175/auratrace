@@ -2,7 +2,13 @@
 Pydantic request/response models for the ingestion API.
 """
 from typing import Optional, Dict, Any, List
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
+
+try:
+    import email_validator  # noqa: F401
+    from pydantic import EmailStr
+except (ImportError, ModuleNotFoundError):
+    EmailStr = str
 
 
 class RuntimeInfo(BaseModel):

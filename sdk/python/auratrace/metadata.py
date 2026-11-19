@@ -81,3 +81,33 @@ def resolve_endpoint(configured_endpoint: str | None = None) -> str:
     if env_url and env_url.strip():
         return env_url.rstrip("/")
     return "http://localhost:8000"
+
+
+def resolve_installation_id(configured_id: str | None = None) -> str:
+    """
+    Resolve anonymous privacy-preserving SDK installation identifier.
+    Guarantees developers do not need mandatory registration or dashboard setup.
+    """
+    if configured_id and configured_id.strip():
+        return configured_id.strip()
+    env_id = os.getenv("AURATRACE_INSTALLATION_ID")
+    if env_id and env_id.strip():
+        return env_id.strip()
+
+    try:
+        dot_dir = os.path.join(os.getcwd(), ".auratrace")
+        id_file = os.path.join(dot_dir, "installation_id")
+        if os.path.exists(id_file):
+            with open(id_file, "r", encoding="utf-8") as f:
+                saved = f.read().strip()
+                if saved:
+                    return saved
+        os.makedirs(dot_dir, exist_ok=True)
+        import uuid
+        new_id = f"inst_{uuid.uuid4().hex[:16]}"
+        with open(id_file, "w", encoding="utf-8") as f:
+            f.write(new_id)
+        return new_id
+    except Exception:
+        import uuid
+        return f"inst_{uuid.uuid4().hex[:16]}"

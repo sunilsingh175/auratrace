@@ -17,18 +17,12 @@ services:
 
     volumes:
       - pgdata:/var/lib/postgresql/data
-<<<<<<< HEAD
       - ./database/migrations/001_initial.sql:/docker-entrypoint-initdb.d/001_initial.sql:ro
       - ./database/migrations/002_projects.sql:/docker-entrypoint-initdb.d/002_projects.sql:ro
       - ./database/migrations/003_project_isolation.sql:/docker-entrypoint-initdb.d/003_project_isolation.sql:ro
       - ./database/migrations/004_rag.sql:/docker-entrypoint-initdb.d/004_rag.sql:ro
       - ./database/migrations/005_l3_repair.sql:/docker-entrypoint-initdb.d/005_l3_repair.sql:ro
       - ./database/seeds/historical_fixes.sql:/docker-entrypoint-initdb.d/006_historical_fixes.sql:ro
-=======
-      - ./database/01-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
-      - ./database/02-seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
-      - ./database/03-auto-merge.sql:/docker-entrypoint-initdb.d/03-auto-merge.sql:ro
->>>>>>> 9f420d2609525d61c582cceb64279c1885f42862
 
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
@@ -106,13 +100,12 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      PYTHONPATH: "/app:/app/backend:/app/backend/ingestion_service"
 
+      PYTHONPATH: "/app:/app/backend:/app/backend/ingestion_service"
       INGESTION_SERVICE_PORT: ${INGESTION_SERVICE_PORT}
 
     ports:
       - "${INGESTION_SERVICE_PORT}:8000"
-
 
     volumes:
       - ./backend:/app/backend
@@ -173,7 +166,6 @@ services:
       redis-broker:
         condition: service_healthy
 
-
     networks:
       - trace-net
 
@@ -220,7 +212,6 @@ services:
       redis-broker:
         condition: service_healthy
 
-
     networks:
       - trace-net
 
@@ -241,11 +232,13 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
       PYTHONPATH: "/app:/app/backend:/app/backend/repair_engine"
+
       REDIS_HOST: ${REDIS_HOST}
       REDIS_PORT: ${REDIS_PORT}
       REDIS_URL: ${REDIS_URL:-redis://redis-broker:6379/0}
       REPAIR_STREAM: ${REPAIR_STREAM:-repair_stream}
       STREAM_GROUP_REPAIR: ${STREAM_GROUP_REPAIR:-repair_workers}
+
       AURA_AUTH_SECRET: ${AURA_AUTH_SECRET}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
@@ -259,7 +252,6 @@ services:
         condition: service_healthy
       redis-broker:
         condition: service_healthy
-
 
     networks:
       - trace-net
@@ -296,7 +288,6 @@ services:
 # ==============================================================================
 # Network
 # ==============================================================================
-
 networks:
   trace-net:
     driver: bridge
@@ -304,9 +295,7 @@ networks:
 # ==============================================================================
 # Persistent Volumes
 # ==============================================================================
-
 volumes:
   pgdata:
   redisdata:
   huggingface_cache:
-

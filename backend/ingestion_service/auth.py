@@ -9,6 +9,7 @@ import secrets
 import smtplib
 import time
 import uuid
+from typing import Optional, Dict, Any, List
 from email.message import EmailMessage
 from datetime import datetime, timezone
 
@@ -789,16 +790,45 @@ async def handle_contact_inquiry(payload: ContactInquiryPayload):
 # ============================================================
 
 async def authenticate_project(
-    x_api_key: str = Header(..., alias="X-API-Key"),
+    x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
+    x_installation_id: Optional[str] = Header(None, alias="X-Installation-Id"),
 ) -> dict:
     """
-    Authenticate a project by its API key.
-    Supports master API key bypass, prefix lookup, and bcrypt/SHA-256 verification.
+    Authenticate a project by its API key or anonymous SDK installation ID.
+    Supports zero-registration SDK installations, master API key bypass, prefix lookup,
+    and bcrypt/SHA-256 verification.
     """
+    # Check anonymous SDK installation first
+    inst = x_installation_id or (x_api_key if x_api_key and x_api_key.startswith("inst_") else None)
+    if inst:
+        try:
+            from backend.ingestion_service.adoption_routes import get_installation, register_installation, InstallationPayload
+        except ImportError:
+            try:
+                from .adoption_routes import get_installation, register_installation, InstallationPayload
+            except ImportError:
+                from adoption_routes import get_installation, register_installation, InstallationPayload
+
+        existing = get_installation(inst)
+        if existing:
+            return {
+                "id": existing["project_id"],
+                "name": existing.get("app_name") or "anonymous-app",
+                "slug": f"app-{inst[:8]}",
+                "api_key_hash": existing["api_key_hash"],
+            }
+        new_reg = await register_installation(InstallationPayload(installation_id=inst))
+        return {
+            "id": new_reg.project_id,
+            "name": f"app-{inst[:8]}",
+            "slug": f"app-{inst[:8]}",
+            "api_key_hash": new_reg.api_key,
+        }
+
     if not x_api_key or len(x_api_key) < 8:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid API key format",
+            detail="API key or Installation ID required",
         )
 
     # Master API key bypass
