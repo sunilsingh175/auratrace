@@ -4,14 +4,12 @@ Manages privacy-preserving SDK installation IDs, GitHub repository linking,
 repair modes, and public marketing adoption statistics.
 """
 
-import os
-import json
 import uuid
 import logging
 from datetime import datetime, timezone
 from typing import Optional, Dict, Any
 from pydantic import BaseModel, Field
-from fastapi import APIRouter, HTTPException, Header, Depends
+from fastapi import APIRouter, HTTPException
 
 try:
     from backend.shared.database import get_db_pool
@@ -89,6 +87,39 @@ class AdoptionStatsResponse(BaseModel):
     timestamp: str
 
 
+# ── Helpers ─────────────────────────────────────────────────────────────
+
+async def _lookup_project_by_installation(inst_id: str) -> Optional[Dict[str, Any]]:
+    """Look up an existing installation project in PostgreSQL by installation_id."""
+    if not get_db_pool:
+        return None
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                SELECT id, name, api_key_hash, repair_mode, github_repo,
+                       auto_repair_enabled, auto_merge_enabled
+                FROM projects
+                WHERE installation_id = $1
+                LIMIT 1
+                """,
+                inst_id,
+            )
+            if row:
+                return dict(row)
+    except Exception as e:
+        log.debug("DB lookup by installation_id note: %s", e)
+    return None
+
+
+def _new_credentials() -> tuple[str, str, str]:
+    if generate_api_key:
+        return generate_api_key()
+    raw_key = f"aura_live_{uuid.uuid4().hex}"
+    return raw_key, raw_key[:8], raw_key
+
+
 # ── Public Adoption Analytics ───────────────────────────────────────────
 
 @router.get("/v1/adoption/stats", response_model=AdoptionStatsResponse)
@@ -113,7 +144,9 @@ async def get_adoption_stats():
                 db_inst_count = p_count or 0
                 e_count = await conn.fetchval("SELECT COUNT(*) FROM incidents")
                 db_error_count = e_count or 0
-                r_count = await conn.fetchval("SELECT COUNT(*) FROM incidents WHERE status IN ('pr_created', 'merged', 'fix_ready')")
+                r_count = await conn.fetchval(
+                    "SELECT COUNT(*) FROM incidents WHERE status IN ('pr_created', 'merged', 'fix_ready')"
+                )
                 db_repair_count = r_count or 0
         except Exception as e:
             log.debug("DB stats read fallback: %s", e)
@@ -148,7 +181,7 @@ async def register_installation(payload: InstallationPayload):
     if not inst_id:
         raise HTTPException(status_code=400, detail="installation_id cannot be empty")
 
-    # Check memory cache
+    # 1. Check memory cache
     if inst_id in _MEMORY_INSTALLATIONS:
         record = _MEMORY_INSTALLATIONS[inst_id]
         record["last_seen"] = datetime.now(timezone.utc).isoformat()
@@ -161,34 +194,63 @@ async def register_installation(payload: InstallationPayload):
             message="Existing SDK installation verified.",
         )
 
-    # Generate credentials
-    if generate_api_key:
-        raw_key, prefix, key_hash = generate_api_key()
-    else:
-        raw_key = f"aura_live_{uuid.uuid4().hex}"
-        prefix = raw_key[:8]
-        key_hash = raw_key
+    # 2. Check PostgreSQL (survives container restarts)
+    db_row = await _lookup_project_by_installation(inst_id)
+    if db_row:
+        project_id = str(db_row["id"])
+        mode = db_row.get("repair_mode") or (
+            "autonomous" if db_row.get("auto_merge_enabled")
+            else ("pull_request" if db_row.get("auto_repair_enabled") else "notification_only")
+        )
+        _MEMORY_INSTALLATIONS[inst_id] = {
+            "installation_id": inst_id,
+            "project_id": project_id,
+            "api_key": inst_id,
+            "api_key_hash": db_row["api_key_hash"],
+            "app_name": payload.app_name,
+            "language": payload.language,
+            "sdk_version": payload.sdk_version,
+            "repair_mode": mode,
+            "github_repo": db_row.get("github_repo"),
+            "last_seen": datetime.now(timezone.utc).isoformat(),
+        }
+        return InstallationResponse(
+            status="active",
+            installation_id=inst_id,
+            project_id=project_id,
+            api_key=inst_id,
+            repair_mode=mode,
+            message="Existing SDK installation verified.",
+        )
 
+    # 3. Generate credentials and insert new project
+    raw_key, prefix, key_hash = _new_credentials()
     project_id = str(uuid.uuid4())
     project_name = f"auto-{payload.app_name or payload.service_name or 'app'}-{inst_id[:8]}"
 
-    # Save to database if reachable
     if get_db_pool:
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                await conn.execute(
+                row = await conn.fetchrow(
                     """
                     INSERT INTO projects (
-                        id, name, api_key_hash, auto_repair_enabled, auto_merge_enabled
+                        id, name, api_key_hash, api_key_prefix, installation_id,
+                        repair_mode, auto_repair_enabled, auto_merge_enabled
                     )
-                    VALUES ($1::uuid, $2, $3, TRUE, TRUE)
-                    ON CONFLICT (id) DO NOTHING
+                    VALUES ($1::uuid, $2, $3, $4, $5, 'autonomous', TRUE, TRUE)
+                    ON CONFLICT (installation_id) WHERE installation_id IS NOT NULL
+                    DO UPDATE SET updated_at = CURRENT_TIMESTAMP
+                    RETURNING id
                     """,
                     project_id,
                     project_name,
                     key_hash,
+                    prefix,
+                    inst_id,
                 )
+                if row:
+                    project_id = str(row["id"])
         except Exception as e:
             log.warning("Database registration note: %s. Using memory persistence.", e)
 
@@ -226,10 +288,19 @@ async def link_github_repo(installation_id: str, payload: GitHubLinkPayload):
     """
     Authorize GitHub repository access for an installation without dashboard login.
     Enables autonomous code repair, PR generation, and validation tests directly.
+    Upserts the project row in PostgreSQL even if called before telemetry starts.
     """
     inst_id = installation_id.strip()
+    if not inst_id:
+        raise HTTPException(status_code=400, detail="installation_id cannot be empty")
+
     record = _MEMORY_INSTALLATIONS.get(inst_id)
     project_id = record.get("project_id") if record else None
+
+    if not project_id:
+        db_row = await _lookup_project_by_installation(inst_id)
+        if db_row:
+            project_id = str(db_row["id"])
 
     # Validate repair mode
     repair_mode = (payload.repair_mode or "autonomous").lower()
@@ -241,41 +312,79 @@ async def link_github_repo(installation_id: str, payload: GitHubLinkPayload):
 
     encrypted_tok = encrypt_token(payload.github_token)
 
+    if not project_id:
+        project_id = str(uuid.uuid4())
+
     if record:
+        record["project_id"] = project_id
         record["github_repo"] = payload.github_repo
         record["repair_mode"] = repair_mode
         record["auto_repair_enabled"] = auto_repair
         record["auto_merge_enabled"] = auto_merge
+    else:
+        raw_key, _, key_hash = _new_credentials()
+        _MEMORY_INSTALLATIONS[inst_id] = {
+            "installation_id": inst_id,
+            "project_id": project_id,
+            "api_key": raw_key,
+            "api_key_hash": key_hash,
+            "github_repo": payload.github_repo,
+            "repair_mode": repair_mode,
+            "auto_repair_enabled": auto_repair,
+            "auto_merge_enabled": auto_merge,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "last_seen": datetime.now(timezone.utc).isoformat(),
+        }
 
-    if get_db_pool and project_id:
+    if get_db_pool:
         try:
+            raw_key, prefix, key_hash = _new_credentials()
+            project_name = f"auto-app-{inst_id[:8]}"
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                await conn.execute(
+                row = await conn.fetchrow(
                     """
-                    UPDATE projects
-                    SET github_repo = $1,
-                        github_base_branch = $2,
-                        github_token_encrypted = $3,
-                        auto_repair_enabled = $4,
-                        auto_merge_enabled = $5,
-                        deploy_webhook = $6
-                    WHERE id = $7::uuid
+                    INSERT INTO projects (
+                        id, name, api_key_hash, api_key_prefix, installation_id,
+                        github_repo, github_base_branch, github_token_encrypted,
+                        repair_mode, auto_repair_enabled, auto_merge_enabled, deploy_webhook
+                    )
+                    VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                    ON CONFLICT (installation_id) WHERE installation_id IS NOT NULL
+                    DO UPDATE SET
+                        github_repo = EXCLUDED.github_repo,
+                        github_base_branch = EXCLUDED.github_base_branch,
+                        github_token_encrypted = EXCLUDED.github_token_encrypted,
+                        repair_mode = EXCLUDED.repair_mode,
+                        auto_repair_enabled = EXCLUDED.auto_repair_enabled,
+                        auto_merge_enabled = EXCLUDED.auto_merge_enabled,
+                        deploy_webhook = EXCLUDED.deploy_webhook,
+                        updated_at = CURRENT_TIMESTAMP
+                    RETURNING id
                     """,
+                    project_id,
+                    project_name,
+                    key_hash,
+                    prefix,
+                    inst_id,
                     payload.github_repo,
                     payload.github_base_branch or "main",
                     encrypted_tok,
+                    repair_mode,
                     auto_repair,
                     auto_merge,
                     payload.deploy_webhook,
-                    project_id,
                 )
+                if row:
+                    project_id = str(row["id"])
+                    _MEMORY_INSTALLATIONS[inst_id]["project_id"] = project_id
         except Exception as e:
             log.warning("Database GitHub linking note: %s", e)
 
     return {
         "status": "authorized",
         "installation_id": inst_id,
+        "project_id": project_id,
         "github_repo": payload.github_repo,
         "base_branch": payload.github_base_branch or "main",
         "repair_mode": repair_mode,

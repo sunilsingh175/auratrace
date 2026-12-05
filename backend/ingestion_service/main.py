@@ -114,6 +114,7 @@ logger = logging.getLogger("trace-ingestion")
 # Environment & Configuration
 # ============================================================
 
+REDIS_URL = os.getenv("REDIS_URL")
 REDIS_HOST = os.getenv("REDIS_HOST", "redis-broker")
 REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
 STREAM_KEY = os.getenv("REDIS_STREAM_KEY", "telemetry_stream")
@@ -127,13 +128,23 @@ def generate_alphanumeric_api_key(length: int = 16) -> str:
     return "".join(secrets.choice(alphabet) for _ in range(length))
 
 ENABLE_API_AUTH = os.getenv("ENABLE_API_AUTH", "true").lower() in ("true", "1", "yes")
-DATABASE_URL = os.getenv("DATABASE_URL")
+RAW_DATABASE_URL = os.getenv("DATABASE_URL")
+if RAW_DATABASE_URL and RAW_DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = RAW_DATABASE_URL.replace("postgres://", "postgresql+asyncpg://", 1)
+elif RAW_DATABASE_URL and RAW_DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = RAW_DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://", 1)
+else:
+    DATABASE_URL = RAW_DATABASE_URL
 
 # Redis Async Client
-redis_client = aioredis.Redis(
-    host=REDIS_HOST,
-    port=REDIS_PORT,
-    decode_responses=True,
+redis_client = (
+    aioredis.from_url(REDIS_URL, decode_responses=True)
+    if REDIS_URL
+    else aioredis.Redis(
+        host=REDIS_HOST,
+        port=REDIS_PORT,
+        decode_responses=True,
+    )
 )
 
 # Async Database Engine
@@ -454,6 +465,9 @@ async def startup_event():
                 await conn.execute(text("ALTER TABLE projects ADD COLUMN IF NOT EXISTS slack_webhook_url TEXT;"))
                 await conn.execute(text("ALTER TABLE projects ADD COLUMN IF NOT EXISTS discord_webhook_url TEXT;"))
                 await conn.execute(text("ALTER TABLE projects ADD COLUMN IF NOT EXISTS notify_webhook_url TEXT;"))
+                await conn.execute(text("ALTER TABLE projects ADD COLUMN IF NOT EXISTS installation_id VARCHAR(128);"))
+                await conn.execute(text("ALTER TABLE projects ADD COLUMN IF NOT EXISTS repair_mode VARCHAR(32) DEFAULT 'autonomous';"))
+                await conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS projects_installation_id_uidx ON projects (installation_id) WHERE installation_id IS NOT NULL;"))
 
                 # 2. Ensure services auto-discovery columns
                 await conn.execute(text("ALTER TABLE services ADD COLUMN IF NOT EXISTS project_id UUID;"))
@@ -512,6 +526,19 @@ async def startup_event():
                 await conn.execute(text("ALTER TABLE incidents ADD COLUMN IF NOT EXISTS post_deploy_measurements JSONB;"))
                 await conn.execute(text("ALTER TABLE incidents ADD COLUMN IF NOT EXISTS reverted BOOLEAN DEFAULT FALSE;"))
                 await conn.execute(text("CREATE INDEX IF NOT EXISTS incidents_source_idx ON incidents (source);"))
+                await conn.execute(text("ALTER TABLE incidents DROP CONSTRAINT IF EXISTS incidents_status_check;"))
+                await conn.execute(text("ALTER TABLE incidents ADD COLUMN IF NOT EXISTS error_message TEXT;"))
+                await conn.execute(text("ALTER TABLE incidents ADD COLUMN IF NOT EXISTS error_signature VARCHAR(255);"))
+                await conn.execute(text("ALTER TABLE incidents ADD COLUMN IF NOT EXISTS runtime JSONB DEFAULT '{}'::jsonb;"))
+                await conn.execute(text("ALTER TABLE incidents ADD COLUMN IF NOT EXISTS environment VARCHAR(50) DEFAULT 'production';"))
+                await conn.execute(text("ALTER TABLE incidents ADD COLUMN IF NOT EXISTS service_name VARCHAR(255) DEFAULT 'unknown';"))
+                await conn.execute(text("ALTER TABLE incidents ADD COLUMN IF NOT EXISTS first_seen TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;"))
+                await conn.execute(text("ALTER TABLE incidents ADD COLUMN IF NOT EXISTS last_seen TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;"))
+                await conn.execute(text("ALTER TABLE incidents ADD COLUMN IF NOT EXISTS event_count INT DEFAULT 1;"))
+                await conn.execute(text("ALTER TABLE incidents ADD COLUMN IF NOT EXISTS suggested_fix TEXT;"))
+                await conn.execute(text("ALTER TABLE incidents ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;"))
+                await conn.execute(text("ALTER TABLE historical_fixes ADD COLUMN IF NOT EXISTS fix_diff TEXT;"))
+                await conn.execute(text("ALTER TABLE historical_fixes ADD COLUMN IF NOT EXISTS did_fix_work BOOLEAN DEFAULT TRUE;"))
 
                 # 4. Seed default project and attach orphan services
                 bootstrap_key = os.getenv("DEFAULT_PROJECT_BOOTSTRAP_KEY") or MASTER_API_KEY
@@ -561,11 +588,12 @@ API_KEY_HEADER = APIKeyHeader(name="X-API-Key", auto_error=False)
 async def verify_api_key(
     x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
     x_project_key: Optional[str] = Header(default=None, alias="X-Project-Key"),
+    x_installation_id: Optional[str] = Header(default=None, alias="X-Installation-Id"),
     authorization: Optional[str] = Header(default=None),
 ) -> dict:
     """
     Validates incoming SDK telemetry requests against AuraTrace project API keys,
-    master API key, or legacy service API keys.
+    zero-registration installation IDs, master API key, or legacy service API keys.
     Returns a dict with project_id, project_name, and api_key.
     """
     api_key = x_api_key or x_project_key
@@ -574,6 +602,21 @@ async def verify_api_key(
             api_key = authorization.split(" ", 1)[1].strip()
         else:
             api_key = authorization.strip()
+
+    # Zero-registration SDK support via X-Installation-Id or inst_* key
+    inst_id = (x_installation_id or (api_key if api_key and api_key.startswith("inst_") else "")).strip()
+    if inst_id and (not api_key or api_key == inst_id or api_key.startswith("inst_")):
+        try:
+            from backend.ingestion_service.adoption_routes import register_installation, InstallationPayload
+        except (ImportError, ModuleNotFoundError):
+            from adoption_routes import register_installation, InstallationPayload
+        reg = await register_installation(InstallationPayload(installation_id=inst_id))
+        return {
+            "key": inst_id,
+            "project_id": reg.project_id,
+            "project_name": f"app-{inst_id[:8]}",
+            "is_master": False,
+        }
 
     if not api_key:
         if ENABLE_API_AUTH:
@@ -2053,6 +2096,11 @@ async def ingest_batch_telemetry(
             version=version,
         ))
 
+        if event_dict.get("error_type") or str(event_dict.get("level", "")).upper() in ("ERROR", "CRITICAL"):
+            try:
+                increment_error_counter(1)
+            except Exception:
+                pass
         pipe.xadd(STREAM_KEY, {"payload": json.dumps(event_dict)}, maxlen=10000)
         count += 1
         await manager.broadcast({
@@ -3756,7 +3804,7 @@ async def health_check():
     anomaly_window_seconds = int(os.getenv("ANOMALY_WINDOW_SIZE_SECONDS", "300"))
     ml_contamination = float(os.getenv("ANOMALY_CONTAMINATION", os.getenv("ML_CONTAMINATION", "0.05")))
     embedding_model = os.getenv("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
-    llm_model = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
+    llm_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
     # embedding_dimension is a static property of the BAAI/bge-small-en-v1.5 model;
     # 384 is the correct constant but it is a model spec, not a runtime measurement.

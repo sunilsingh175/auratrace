@@ -19,7 +19,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-DATABASE_URL = os.getenv("DATABASE_URL")
+RAW_DATABASE_URL = os.getenv("DATABASE_URL")
+if RAW_DATABASE_URL and RAW_DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = RAW_DATABASE_URL.replace("postgres://", "postgresql+asyncpg://", 1)
+elif RAW_DATABASE_URL and RAW_DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = RAW_DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://", 1)
+else:
+    DATABASE_URL = RAW_DATABASE_URL
+
+REDIS_URL = os.getenv("REDIS_URL")
 REDIS_HOST = os.getenv("REDIS_HOST", "redis-broker")
 REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
 AUTH_SECRET = os.getenv("AURA_AUTH_SECRET", "").strip()
@@ -38,7 +46,11 @@ ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "").strip()
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 _engine = create_async_engine(DATABASE_URL, pool_pre_ping=True) if DATABASE_URL else None
-_redis = aioredis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True)
+_redis = (
+    aioredis.from_url(REDIS_URL, decode_responses=True)
+    if REDIS_URL
+    else aioredis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True)
+)
 
 
 class RegisterPayload(BaseModel):
@@ -837,9 +849,9 @@ async def authenticate_project(
         app_settings = get_settings()
         if app_settings.AURA_MASTER_API_KEY and x_api_key == app_settings.AURA_MASTER_API_KEY:
             return {
-                "id": "00000000-0000-0000-0000-000000000000",
-                "name": "Master Project",
-                "slug": "master-project",
+                "id": "00000000-0000-0000-0000-000000000001",
+                "name": "AuraTrace Production Platform",
+                "slug": "auratrace-production-platform",
                 "api_key_hash": "master",
             }
     except Exception:

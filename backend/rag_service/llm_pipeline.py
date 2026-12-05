@@ -21,7 +21,7 @@ _model_obj = None
 LLM_MODEL = (
     getattr(settings, "LLM_MODEL", "")
     or getattr(settings, "GEMINI_MODEL", "")
-    or "gemini-2.0-flash-exp"
+    or "gemini-2.5-flash"
 )
 
 
@@ -201,7 +201,12 @@ async def generate_diagnosis(
     prompt = build_diagnosis_prompt(incident, similar_incidents, historical_fixes)
     log.info("🤖 Calling Gemini (%s) — prompt length %d chars", LLM_MODEL, len(prompt))
 
-    for model_candidate in [LLM_MODEL, "gemini-2.0-flash-exp", "gemini-1.5-flash", "gemini-3.6-flash"]:
+    candidates = []
+    for m in [LLM_MODEL, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-exp", "gemini-1.5-flash"]:
+        if m and m not in candidates:
+            candidates.append(m)
+
+    for model_candidate in candidates:
         try:
             import google.generativeai as genai
             active_model = genai.GenerativeModel(model_candidate)

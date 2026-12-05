@@ -11,7 +11,7 @@ from typing import Dict, Any, Optional, List, Tuple
 
 log = logging.getLogger("patch_generator")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash-exp")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 
 class PatchGenerator:

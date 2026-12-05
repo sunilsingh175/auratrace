@@ -39,9 +39,19 @@ except ImportError:
 # DATABASE CONFIGURATION
 # ============================================================
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql+asyncpg://postgres:postgres_password_123@localhost:5432/trace_db",
+def _normalize_async_db_url(url: str) -> str:
+    if url.startswith("postgres://"):
+        return url.replace("postgres://", "postgresql+asyncpg://", 1)
+    if url.startswith("postgresql://"):
+        return url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    return url
+
+
+DATABASE_URL = _normalize_async_db_url(
+    os.getenv(
+        "DATABASE_URL",
+        "postgresql+asyncpg://postgres:postgres_password_123@localhost:5432/trace_db",
+    )
 )
 
 

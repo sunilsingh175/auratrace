@@ -68,3 +68,29 @@ async def test_backend_github_repo_access():
         assert gh_data_notify["auto_repair_enabled"] is False
         assert gh_data_notify["auto_merge_enabled"] is False
 
+        # 7. Direct GitHub link from CLI without prior /v1/installations call
+        resp = await client.post(
+            "/v1/installations/inst_direct_cli_999/github",
+            json={
+                "github_repo": "acme/payments",
+                "github_token": "ghp_mock_cli_token",
+                "repair_mode": "pull_request",
+            },
+        )
+        assert resp.status_code == 200
+        direct_data = resp.json()
+        assert direct_data["status"] == "authorized"
+        assert direct_data["project_id"]
+        assert direct_data["repair_mode"] == "pull_request"
+
+        # 8. Zero-registration verify_api_key accepts X-Installation-Id on batch endpoint
+        from ingestion_service.main import verify_api_key
+        auth_ctx = await verify_api_key(
+            x_api_key="inst_direct_cli_999",
+            x_project_key="inst_direct_cli_999",
+            x_installation_id="inst_direct_cli_999",
+            authorization=None,
+        )
+        assert auth_ctx["project_id"] == direct_data["project_id"]
+
+

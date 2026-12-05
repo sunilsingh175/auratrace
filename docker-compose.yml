@@ -8,12 +8,12 @@ services:
     restart: unless-stopped
 
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_password_123}
+      POSTGRES_DB: ${POSTGRES_DB:-auratrace_db}
 
     ports:
-      - "${POSTGRES_PORT}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
 
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -22,10 +22,11 @@ services:
       - ./database/migrations/003_project_isolation.sql:/docker-entrypoint-initdb.d/003_project_isolation.sql:ro
       - ./database/migrations/004_rag.sql:/docker-entrypoint-initdb.d/004_rag.sql:ro
       - ./database/migrations/005_l3_repair.sql:/docker-entrypoint-initdb.d/005_l3_repair.sql:ro
-      - ./database/seeds/historical_fixes.sql:/docker-entrypoint-initdb.d/006_historical_fixes.sql:ro
+      - ./database/migrations/006_pipeline_sync.sql:/docker-entrypoint-initdb.d/006_pipeline_sync.sql:ro
+      - ./database/seeds/historical_fixes.sql:/docker-entrypoint-initdb.d/007_historical_fixes.sql:ro
 
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-auratrace_db}" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -48,7 +49,7 @@ services:
       - "yes"
 
     ports:
-      - "${REDIS_PORT}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
 
     volumes:
       - redisdata:/data
@@ -75,21 +76,21 @@ services:
     restart: unless-stopped
 
     environment:
-      DATABASE_URL: ${DATABASE_URL}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres_password_123@postgres-db:5432/auratrace_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_password_123}
+      POSTGRES_DB: ${POSTGRES_DB:-auratrace_db}
 
-      REDIS_HOST: ${REDIS_HOST}
-      REDIS_PORT: ${REDIS_PORT}
+      REDIS_HOST: ${REDIS_HOST:-redis-broker}
+      REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_URL: ${REDIS_URL:-redis://redis-broker:6379/0}
       REDIS_STREAM_KEY: ${REDIS_STREAM_KEY:-telemetry_stream}
       STREAM_KEY: ${STREAM_KEY:-telemetry_stream}
       REDIS_ANOMALY_CHANNEL: ${REDIS_ANOMALY_CHANNEL:-anomaly_events}
 
-      AURA_MASTER_API_KEY: ${AURA_MASTER_API_KEY}
-      AURA_AUTH_SECRET: ${AURA_AUTH_SECRET}
-      AURA_ADMIN_REGISTRATION_KEY: ${AURA_ADMIN_REGISTRATION_KEY}
+      AURA_MASTER_API_KEY: ${AURA_MASTER_API_KEY:-aura_secret_key_123}
+      AURA_AUTH_SECRET: ${AURA_AUTH_SECRET:-aura_auth_super_secret_key_123}
+      AURA_ADMIN_REGISTRATION_KEY: ${AURA_ADMIN_REGISTRATION_KEY:-admin_secret_key_123}
       ENABLE_API_AUTH: ${ENABLE_API_AUTH:-true}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
 
@@ -102,10 +103,10 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
 
       PYTHONPATH: "/app:/app/backend:/app/backend/ingestion_service"
-      INGESTION_SERVICE_PORT: ${INGESTION_SERVICE_PORT}
+      INGESTION_SERVICE_PORT: ${INGESTION_SERVICE_PORT:-8000}
 
     ports:
-      - "${INGESTION_SERVICE_PORT}:8000"
+      - "${INGESTION_SERVICE_PORT:-8000}:8000"
 
     volumes:
       - ./backend:/app/backend
@@ -131,8 +132,8 @@ services:
     restart: unless-stopped
 
     environment:
-      REDIS_HOST: ${REDIS_HOST}
-      REDIS_PORT: ${REDIS_PORT}
+      REDIS_HOST: ${REDIS_HOST:-redis-broker}
+      REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_URL: ${REDIS_URL:-redis://redis-broker:6379/0}
       REDIS_STREAM_KEY: ${REDIS_STREAM_KEY:-telemetry_stream}
       STREAM_KEY: ${STREAM_KEY:-telemetry_stream}
@@ -150,10 +151,10 @@ services:
       WINDOW_SECONDS: ${WINDOW_SECONDS:-60}
       ANOMALY_POLL_INTERVAL_MS: ${ANOMALY_POLL_INTERVAL_MS:-1000}
 
-      DATABASE_URL: ${DATABASE_URL}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres_password_123@postgres-db:5432/auratrace_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_password_123}
+      POSTGRES_DB: ${POSTGRES_DB:-auratrace_db}
       PYTHONPATH: "/app:/app/backend:/app/backend/ml_anomaly_service"
 
     volumes:
@@ -181,14 +182,14 @@ services:
     restart: unless-stopped
 
     environment:
-      DATABASE_URL: ${DATABASE_URL}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres_password_123@postgres-db:5432/auratrace_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_password_123}
+      POSTGRES_DB: ${POSTGRES_DB:-auratrace_db}
       PYTHONPATH: "/app:/app/backend:/app/backend/rag_service"
 
-      REDIS_HOST: ${REDIS_HOST}
-      REDIS_PORT: ${REDIS_PORT}
+      REDIS_HOST: ${REDIS_HOST:-redis-broker}
+      REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_URL: ${REDIS_URL:-redis://redis-broker:6379/0}
       REDIS_STREAM_KEY: ${REDIS_STREAM_KEY:-telemetry_stream}
       DIAGNOSE_STREAM: ${DIAGNOSE_STREAM:-diagnose_stream}
@@ -197,9 +198,9 @@ services:
       REDIS_ANOMALY_CHANNEL: ${REDIS_ANOMALY_CHANNEL:-anomaly_events}
 
       LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
-      GEMINI_API_KEY: ${GEMINI_API_KEY}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash-exp}
-      LLM_MODEL: ${LLM_MODEL:-gemini-2.0-flash-exp}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
 
     volumes:
@@ -227,19 +228,19 @@ services:
     restart: unless-stopped
 
     environment:
-      DATABASE_URL: ${DATABASE_URL}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres_password_123@postgres-db:5432/auratrace_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_password_123}
+      POSTGRES_DB: ${POSTGRES_DB:-auratrace_db}
       PYTHONPATH: "/app:/app/backend:/app/backend/repair_engine"
 
-      REDIS_HOST: ${REDIS_HOST}
-      REDIS_PORT: ${REDIS_PORT}
+      REDIS_HOST: ${REDIS_HOST:-redis-broker}
+      REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_URL: ${REDIS_URL:-redis://redis-broker:6379/0}
       REPAIR_STREAM: ${REPAIR_STREAM:-repair_stream}
       STREAM_GROUP_REPAIR: ${STREAM_GROUP_REPAIR:-repair_workers}
 
-      AURA_AUTH_SECRET: ${AURA_AUTH_SECRET}
+      AURA_AUTH_SECRET: ${AURA_AUTH_SECRET:-aura_auth_super_secret_key_123}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
@@ -275,8 +276,8 @@ services:
       AURA_API_URL: http://ingestion-service:8000
 
       # Browser-side communication
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
-      NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:8000/ws/telemetry}
 
     depends_on:
       ingestion-service:
