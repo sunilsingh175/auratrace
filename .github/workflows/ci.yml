@@ -102,7 +102,7 @@ jobs:
           pip install pytest pytest-asyncio
           pip install -r backend/ingestion_service/requirements.txt
           pip install -r backend/ml_anomaly_service/requirements.txt
-          pip install -r backend/rag-diagnostic-service/requirements.txt
+          pip install -r backend/rag_service/requirements.txt
           pip install -r backend/repair_engine/requirements.txt
 
       - name: Compile Python sources
