@@ -2,9 +2,20 @@ name: AuraTrace Autonomous Healing CI
 
 on:
   push:
-    branches: [ "main", "feat/*", "auratrace/repair/**" ]
+    branches:
+      - main
+      - 'feat/**'
+      - 'auratrace/repair/**'
+      - 'auratrace/fix-*'
+      - 'auratrace-repair-test'
+      - 'auratrace-repair-test-v2'
+
   pull_request:
-    branches: [ "main", "feat/*" ]
+    branches:
+      - main
+      - 'feat/**'
+      - 'auratrace-repair-test'
+      - 'auratrace-repair-test-v2'
 
 jobs:
   python-sdk:

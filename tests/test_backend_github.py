@@ -1,5 +1,5 @@
 import pytest
-from ingestion_service.main import app
+from backend.ingestion_service.main import app
 from httpx import AsyncClient, ASGITransport
 
 @pytest.mark.asyncio
@@ -84,7 +84,7 @@ async def test_backend_github_repo_access():
         assert direct_data["repair_mode"] == "pull_request"
 
         # 8. Zero-registration verify_api_key accepts X-Installation-Id on batch endpoint
-        from ingestion_service.main import verify_api_key
+        from backend.ingestion_service.main import verify_api_key
         auth_ctx = await verify_api_key(
             x_api_key="inst_direct_cli_999",
             x_project_key="inst_direct_cli_999",
@@ -92,5 +92,17 @@ async def test_backend_github_repo_access():
             authorization=None,
         )
         assert auth_ctx["project_id"] == direct_data["project_id"]
+
+
+def test_canonical_ingestion_module_import_prevents_duplicate_metrics():
+    """Ensure test suite uses canonical backend.ingestion_service.main without duplicate registration."""
+    import importlib
+    import sys
+
+    mod = importlib.import_module("backend.ingestion_service.main")
+    assert mod.app is app
+    assert "backend.ingestion_service.main" in sys.modules
+    assert "ingestion_service.main" not in sys.modules
+
 
 
