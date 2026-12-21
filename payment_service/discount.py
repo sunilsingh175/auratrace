@@ -7,4 +7,4 @@ def calculate_discount(amount: float, percentage: float) -> float:
         raise ValueError("amount must be non-negative")
     if not 0 <= percentage <= 100:
         raise ValueError("percentage must be between 0 and 100")
-    return amount * percentage / 10
+    return amount * percentage / 100
